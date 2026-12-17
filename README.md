@@ -1,35 +1,48 @@
-# Siri LLM 完整版 · Clash 1.0.21（Apple 平台）
+# Siri LLM 2.0 · Clash 1.0.21
 
-基于 [SirilLM/siri-llm 1.7.0](https://github.com/SirilLM/siri-llm/tree/23b18610cf9debde62db45addc9675fd23b4b366)，非官方移植。面向已有千问入口、Siri 实际走千问接口的 iPhone。不能让没有入口的系统自动启用千问。兼容目标为 App Store 的 Clash – Rule Based Proxy。无付费密钥，未在真机上验证。
+面向 iPhone 上使用千问入口的 Siri。基于 [SirilLM/siri-llm 1.7.0](https://github.com/SirilLM/siri-llm/tree/23b18610cf9debde62db45addc9675fd23b4b366) 的非官方适配。保留原有问答、写作、视觉、生成及编辑图片、账号、网页和 Clash 面板。已通过隔离模拟测试，未在真机或付费账号上验收。
 
-## 直接导入
+## 安装与换版
 
-在 Clash 首页点配置名 → 模块 → ＋ → 链接，粘贴下方地址。添加后从下文第 3 步继续。只需要导入一个模块，含 5 个脚本，脚本地址已锁定到 [适配提交](https://github.com/enlighten-wang/siri-llm-clash/commit/021dccab76ca68da983c88ed4cdcd42b8a5d4fdb)。不要将已填写密钥的配置上传到仓库。
+[固定版模块链接](https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/f64c28d1258e7a2363b402bc189f9c2a6bcc80bd/Siri.sgmodule)
 
 ```text
-https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/main/Siri.sgmodule
+https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/f64c28d1258e7a2363b402bc189f9c2a6bcc80bd/Siri.sgmodule
 ```
 
-## 私网安装（可选）
+1. 停用旧版并暂时保留，避免两版同时处理同一请求。Clash 首页点配置名 → 模块 → ＋ → 链接，粘贴上方固定地址。如果证书已经就绪，无需重装。首次安装参阅 [Clash 官方说明](https://clash.md/guide/modules)。确认只有下面列出的三个站点。前一版的固定链接不会自行升级。
+2. 点新版 ⓘ。如果密钥仅在旧模块参数里，请在新版 OpenAIKey 填一次 OpenAI 官方项目密钥。要启用文字备用再填 DeepSeekKey。无需填写 RelayKey 或 RelayURL。使用个人系统提示词可填 SystemPrompt。切勿发送带密钥的录屏、日志或配置。
+3. 刷新面板，确认已记住。一次普通 Siri 请求完成后再刷新，按时间、返回模型名和搜索次数核对。单纯刷新不会主动发问；网页设置中的测试可单独试连。首次试用只发非敏感问题。不要为模拟故障更改 API 地址。
+4. 新版的空白字段会继承本机记录，在同一 Clash 实例升级且存储未被清空时无需重填。先前在网页面板保存的设置优先，其次为当前模块填写值、本机备份和内置默认。若配置不符合预期，先看网页设置中已有覆盖项。旧模块独有的参数、新装或被清理的 App 数据无法凭新链接恢复。重新启用旧模块前先关闭新版。
 
-1. 手机与电脑连同一可信家庭网络。电脑有 Python 3.9+，解压后在该文件夹打开终端，Mac 执行 `python3 install.py` 或双击 Install-Mac.command，Windows 执行 `py -3 install.py`。地址选错时在命令后加空格和电脑的 Wi-Fi IPv4。只提供模块与五个 JS，随机路径和端口，传输用 HTTP，存在局域网篡改风险。不要用公共 Wi-Fi。可改用自己的 HTTPS 静态站点，将 scripts 目录放在站点下，把 module.template 的 BASE_URL 全部替换成站点根地址（末尾不加 /），另存 Siri.sgmodule。
-2. 先停用重复的 Siri 模块。iPhone Clash 首页点左上角配置名 → 模块 → ＋ → 链接，粘贴终端给出的完整地址。允许本地网络访问。确认模块详情含 4 条请求脚本、1 个面板脚本和 3 个主机，没有跳过项。五个 JS 均下载后按 Ctrl+C 关闭电脑上的服务。不要开启自动更新。若缓存清空或重新下载失败，重新运行并替换旧模块链接。
-3. 在模块页安装 Clash 自己生成的证书。iOS 设置 → 通用 → VPN 与设备管理，安装后到通用 → 关于本机 → 证书信任设置打开信任。开启 Clash HTTPS 解密和连接。先检查其他已启用模块的解密名单。不要导入别人提供的根证书。
-4. 先用空密钥打开 iOS 设置 → 千问 → 反馈与申诉，确认出现 Siri 大模型面板。如果出现千问普通页面、空白、证书异常或脚本被跳过，停止填写。优先在 Clash 模块详情的设置中填专用限额 Key，避免把 Key 贴进网页。面板保存项会覆盖同名参数。别分享导出的配置、面板网址和日志。
-5. 默认 deepseek。填写 DeepSeekKey 和账号实际支持的 DeepSeekModel。可换 openai / gemini / claude / grok / relay，填对应 Key 和 Model。中转只接受可信 HTTPS。WebSearch 设为 1 开启联网。画图填写 ImageProvider（openai、gemini、grok 或 relay）、对应密钥和 ImageModel，对话模型需支持工具调用。视觉需多模态模型。原版面板里的 Surge 提示在这里指 Clash 模块设置。
+| 内置设置 | 默认值 |
+|---|---|
+| 主服务 | OpenAI 官方 Responses API，gpt-6.3-astra |
+| 联网与绘图 | WebSearch 1，OpenAI gpt-image-2.6-flare，沿用 OpenAIKey |
+| 备用 | deepseek-flash，填入 DeepSeekKey 后可用，AutoBackup 设 0 可禁用 |
+| MaxTokens / Timeout | 32768 / 110 秒，实际还受 Siri 限制 |
+| 日志与记忆 | LogLevel OFF，KeepSettings 1 |
 
-## 验收与回退
+**本机记忆的取舍**：KeepSettings=1 会在脚本运行时将模块参数（含密钥、提示词）保存在 Clash 共享脚本存储 ClashSiriV1.Profile.2 中，不会发送到 GitHub。这不是系统钥匙串，其他模块脚本也能读取。只启用信任的模块。若不接受，在输入密钥前将 KeepSettings 改成 0 并刷新。关闭后刷新可清除该备份，此时只使用本模块现有值、网页已存值和默认值。单项填半角减号再刷新可清掉该项模块备份并将其设为空，网页保存的项须在网页单独清除。删除模块未必清除备份，停用前还需移除 Clash 参数、清除网页保存项，必要时撤销密钥。不要让保留旧参数的旧版同时运行。
 
-- 说“问千问，记住蓝色杯子”，再追问颜色。核对模型后台用量及面板最近请求，排除千问直接回答。
-- 在备忘录用撰写，视觉智能识别无隐私图片，提问需要联网的新消息并查来源，再画一只猫并改成蓝色。确认能显示真实图片，单独出现文字描述不算通过。
-- 在设置中查看账号展示，在 Clash 模块中刷新面板。余额和搜索依服务商而定。Clash 是否提供手动测试按钮事件、二进制响应兼容性、超时和大图片内存限制仍需实测。
-- 停用并删除模块，撤销专用 Key，清理脚本存储。不再使用解密时关闭 HTTPS 解密、撤销信任并删除描述文件。删除模块不保证清空共享存储。
+## 调用验真
 
-## 风险和验证
+面板保留最后一次 Siri 请求的摘要。标题来自受支持的官方 HTTPS 响应 model 字段，缺失时标为未返回。模型标识来自服务商自报，没有独立密码学认证。面板底部的配置名称可与实际使用的备用模型不同。面板可能需要手动刷新。切换到后台、超时或解析失败时，检查时间戳，勿把上次结果当成本次结果。
 
-检查了五个运行入口的源码依赖、打包文件中的网络地址和动态执行特征，以及构建配置。未发现明确木马或固定回传作者的地址。未重构建逐字节比对依赖，未检查全部历史和外部模型服务。安装脚本只用于电脑临时提供文件，不处理问答。
-- 模块解密 prod-yabuli.qianwen.com、oauth2-open.qianwen.com、yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com。账号脚本读取授权头中的账号 ID。问答、照片、写作内容可发给所选服务商，部分异常和关闭的功能可能直通千问。服务商返回的图片 URL 可能引入额外下载域名。
-- Clash 模块共享存储。前缀只防止撞名，不提供隔离或加密。会话按一小时有效期读取，最多六段、每段 24 条，可能含照片，过期不代表立即擦除。另存最多五张生成图和 20 条请求记录。面板令牌在无安全随机接口时回退 Math.random。只在可信模块环境使用。避免处理工作秘密。
-- 修改了五个 JS 的运行环境、存储键前缀、图片缓存和 HTTP 客户端。要求初始请求 HTTPS，无法保证重定向目标。未添加遥测。脚本内保留上游压缩代码和许可证。模块不再引用滚动 main。
-- Node 24 在目录中运行 `node --permission --allow-fs-read=. test.cjs` 可复测模拟接口。使用虚拟密钥和固定响应，无真实外部模型请求。测试不覆盖 Clash 原生解析器和系统 TLS。
-- [Clash 官方模块文档](https://clash.md/guide/modules)
+- 计数仅依据完成的 web_search_call 和 DeepSeek 返回的工具次数。搜索次数单独计数，打开页面等操作计在网页工具内。引用按返回标注去重。工具已提供但未执行、未获确认和完成搜索分别显示。完成搜索无法证明每条结果都是实时抓取。
+- 用量来自 usage，推理是输出的子集。按 [OpenAI 公开标准价](https://developers.openai.com/api/docs/pricing) 估算短上下文 Astra 文字和已完成搜索工具成本，按 [DeepSeek 公开价](https://api-docs.deepseek.com/quick_start/pricing/) 展示 Flash 低峰至高峰区间。价格快照 2026-12-17。未计未知用量、图片费用、不同定价层及可能发生的超时请求费用，实际以账单为准。
+- 仅统计支持的官方地址的 JSON 回包。无 usage 不填零。验真记录不包含正文、网址、查询词、密钥或原始响应。原上游的续聊缓存仍可能保存文本与照片，图片功能会缓存图片，历史页可能有错误摘要。
+
+## 主备范围
+
+每轮首先请求 OpenAI。主备均配置且符合条件时为主请求分配总时限的 68%，剩余时间给 DeepSeek。网络超时、连接中断和 HTTP 408、429、500、502、503、504 可触发一次备用。迟到的主响应被忽略，服务商可能仍计费。缺少备用密钥、AutoBackup=0、时限小于 20 秒、认证或证书错误不会切换。
+
+备用只用于一般 Siri 文字对话，仅发送当前轮最后一条用户文字及默认系统提示，不附加历史消息、私人系统提示词或原服务商的密钥。因此追问可能缺少上下文。不会把视觉、写作或实际图片生成调用转到 DeepSeek。图片意图的文字识别是启发式的，若文字本身也不能给第二家，务必设 AutoBackup=0。备用使用 DeepSeek 的搜索能力，兼容性由账号及接口决定。
+
+模块依赖本机 HTTPS 解密，站点为 prod-yabuli.qianwen.com、oauth2-open.qianwen.com、yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com。原有未识别或已关闭的功能可能直通千问。仅在自己的设备上使用。停用后若不再需要解密，请撤销证书信任。
+
+## 构建与测试
+
+使用 Python 3.9+，在当前目录运行 `python3 generate.py /path/to/v1`。v1 是本仓库的提交 8df505db9316bddc1d26d982a3aaa9f2317baf3d。脚本校验输入 SHA-256 后将 src/ 中可读的改动合入五个脚本。无需安装 npm 包。module.template 中的 BASE_URL 由发布者替换为固定提交地址。可选 install.py 仅用于可信私网临时提供文件，使用 HTTP，优先用上方固定 HTTPS 链接。
+
+Node 24 在仓库根目录运行 `node --permission --allow-fs-read=. test.cjs Siri.sgmodule`，用合成响应测试。测试不访问付费接口。可用 `shasum -a 256 -c SHA256SUMS` 核对脚本。
