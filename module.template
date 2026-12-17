@@ -1,6 +1,6 @@
-#!name=Siri LLM · 验真与主备 2.0
-#!desc=默认 Astra + 搜索。填 OpenAIKey 即可。填 DeepSeekKey 后允许失败时发送本轮文字。KeepSettings=1 在 Clash 共享存储记住设置含密钥。
-#!arguments=Provider:"",GrokKey:"",GrokModel:"",ClaudeKey:"",ClaudeModel:"",OpenAIKey:"",OpenAIModel:"",GeminiKey:"",GeminiModel:"",DeepSeekKey:"",DeepSeekModel:"",RelayURL:"",RelayKey:"",RelayModel:"",RelayFormat:"",WebSearch:"",ImageProvider:"",ImageModel:"",SystemPrompt:"",ComposePrompt:"",VisionPrompt:"",MaxTokens:"",Timeout:"",Policy:"",AccountText:"",EnableChat:"",EnableCompose:"",EnableVision:"",EnableAccount:"",LogLevel:"",AutoBackup:"",KeepSettings:"1"
+#!name=Siri LLM · 2.1
+#!desc=默认 Astra · 联网搜索。空白项继承本机设置。填 DeepSeekKey 允许文字备用。KeepSettings=1 在 Clash 共享存储记住设置含密钥。
+#!arguments=OpenAIKey:"",DeepSeekKey:"",SystemPrompt:"",WebSearch:"",AutoBackup:"",KeepSettings:"1",Provider:"",OpenAIModel:"",DeepSeekModel:"",ImageProvider:"",ImageModel:"",MaxTokens:"",Timeout:"",GrokKey:"",GrokModel:"",ClaudeKey:"",ClaudeModel:"",GeminiKey:"",GeminiModel:"",RelayURL:"",RelayKey:"",RelayModel:"",RelayFormat:"",ComposePrompt:"",VisionPrompt:"",Policy:"",AccountText:"",EnableChat:"",EnableCompose:"",EnableVision:"",EnableAccount:"",LogLevel:""
 #!arguments-desc=空白继承本机记录或预设。AutoBackup 设 0 关闭备用。KeepSettings 设 0 再刷新清除模块参数备份。网页设置优先。
 
 [Script]
@@ -9,9 +9,11 @@ SiriLLM.account = type=http-request, pattern=^https:\/\/oauth2-open\.qianwen\.co
 SiriLLM.image = type=http-request, pattern=^https:\/\/yabuli-sh-prod\.oss-cn-shanghai\.aliyuncs\.com\/yabuli\/image-generation\/prod\/final\/siri-llm\/[0-9a-f]+\.(?:png|jpg|webp)(?:\?.*)?$, binary-body-mode=true, requires-body=true, timeout=30, script-path=BASE_URL/scripts/SiriLLM.image.js, argument=LogLevel="{{{LogLevel}}}"
 SiriLLM.web = type=http-request, pattern=^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/siri-llm\/.*)$, requires-body=true, max-size=262144, timeout=70, script-path=BASE_URL/scripts/SiriLLM.web.js, argument=Provider="{{{Provider}}}"&GrokKey="{{{GrokKey}}}"&GrokModel="{{{GrokModel}}}"&ClaudeKey="{{{ClaudeKey}}}"&ClaudeModel="{{{ClaudeModel}}}"&OpenAIKey="{{{OpenAIKey}}}"&OpenAIModel="{{{OpenAIModel}}}"&GeminiKey="{{{GeminiKey}}}"&GeminiModel="{{{GeminiModel}}}"&DeepSeekKey="{{{DeepSeekKey}}}"&DeepSeekModel="{{{DeepSeekModel}}}"&RelayURL="{{{RelayURL}}}"&RelayKey="{{{RelayKey}}}"&RelayModel="{{{RelayModel}}}"&RelayFormat="{{{RelayFormat}}}"&WebSearch="{{{WebSearch}}}"&ImageProvider="{{{ImageProvider}}}"&ImageModel="{{{ImageModel}}}"&SystemPrompt="{{{SystemPrompt}}}"&ComposePrompt="{{{ComposePrompt}}}"&VisionPrompt="{{{VisionPrompt}}}"&MaxTokens="{{{MaxTokens}}}"&Timeout="{{{Timeout}}}"&Policy="{{{Policy}}}"&AccountText="{{{AccountText}}}"&EnableChat="{{{EnableChat}}}"&EnableCompose="{{{EnableCompose}}}"&EnableVision="{{{EnableVision}}}"&EnableAccount="{{{EnableAccount}}}"&LogLevel="{{{LogLevel}}}"&AutoBackup="{{{AutoBackup}}}"&KeepSettings="{{{KeepSettings}}}"
 SiriLLM.panel = type=generic, timeout=30, script-path=BASE_URL/scripts/SiriLLM.panel.js, argument=Provider="{{{Provider}}}"&GrokKey="{{{GrokKey}}}"&GrokModel="{{{GrokModel}}}"&ClaudeKey="{{{ClaudeKey}}}"&ClaudeModel="{{{ClaudeModel}}}"&OpenAIKey="{{{OpenAIKey}}}"&OpenAIModel="{{{OpenAIModel}}}"&GeminiKey="{{{GeminiKey}}}"&GeminiModel="{{{GeminiModel}}}"&DeepSeekKey="{{{DeepSeekKey}}}"&DeepSeekModel="{{{DeepSeekModel}}}"&RelayURL="{{{RelayURL}}}"&RelayKey="{{{RelayKey}}}"&RelayModel="{{{RelayModel}}}"&RelayFormat="{{{RelayFormat}}}"&WebSearch="{{{WebSearch}}}"&ImageProvider="{{{ImageProvider}}}"&ImageModel="{{{ImageModel}}}"&SystemPrompt="{{{SystemPrompt}}}"&ComposePrompt="{{{ComposePrompt}}}"&VisionPrompt="{{{VisionPrompt}}}"&MaxTokens="{{{MaxTokens}}}"&Timeout="{{{Timeout}}}"&Policy="{{{Policy}}}"&AccountText="{{{AccountText}}}"&EnableChat="{{{EnableChat}}}"&EnableCompose="{{{EnableCompose}}}"&EnableVision="{{{EnableVision}}}"&EnableAccount="{{{EnableAccount}}}"&LogLevel="{{{LogLevel}}}"&AutoBackup="{{{AutoBackup}}}"&KeepSettings="{{{KeepSettings}}}"
+SiriLLM.receipt = type=generic, timeout=10, script-path=BASE_URL/scripts/SiriLLM.panel.js, argument=ReceiptOnly=1
 
 [Panel]
-SiriLLM = script-name=SiriLLM.panel, title="Siri 调用验真", content="查看模型和使用状态", style=info, update-interval=60
+SiriLLM = script-name=SiriLLM.panel, title="当前配置", content="刷新查看生效参数", style=info, update-interval=60
+SiriReceipt = script-name=SiriLLM.receipt, title="最近调用", content="等待 Siri 请求", style=info, update-interval=60
 
 [MITM]
 hostname = %APPEND% prod-yabuli.qianwen.com, oauth2-open.qianwen.com, yabuli-sh-prod.oss-cn-shanghai.aliyuncs.com

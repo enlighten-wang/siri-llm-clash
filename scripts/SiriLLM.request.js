@@ -32,7 +32,7 @@ function profile(args,web) {
     if(remember){
       const raw=JSON.stringify(values);
       if(raw!==JSON.stringify(old))$persistentStore.write(raw,cacheName);
-      configStatus=$persistentStore.read(cacheName)===raw?"已记住":"保存失败";
+      configStatus=raw==="{}"?"使用预设":$persistentStore.read(cacheName)===raw?"已记住":"保存失败";
     }else{
       $persistentStore.write("",cacheName);
       configStatus=$persistentStore.read(cacheName)?"清除失败":"记忆关闭";

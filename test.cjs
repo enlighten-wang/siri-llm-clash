@@ -20,7 +20,7 @@ function run(name,request={},extra={}){
  const t=setTimeout(()=>reject(Error('timeout '+name)),1200);
  const env={$argument:arg,$request:request,$persistentStore:{read:k=>store[k]??null,write:(v,k)=>{store[k]=v;return true}},$httpClient:{post,get:post},$notification:{post(){}},$done:v=>{clearTimeout(t);resolve(v)},console,setTimeout:clockMock||setTimeout,clearTimeout};
  
- vm.runInNewContext(fs.readFileSync('scripts'+'/SiriLLM.'+name+'.js','utf8'),env,{timeout:800,codeGeneration:{strings:false,wasm:false}});
+ vm.runInNewContext(fs.readFileSync('scripts'+'/SiriLLM.'+(name==='receipt'?'panel':name)+'.js','utf8'),env,{timeout:800,codeGeneration:{strings:false,wasm:false}});
  });
 }
 const chat=(agent='Siri',extra={},image=false,addr=url)=>run('request',{method:'POST',url:addr,headers:{'User-Agent':agent,Authorization:'fake-original-cookie'},body:JSON.stringify({input:[{type:'message',message:{role:'user',content:[{type:'text',text:'hello'},...(image?[{type:'image_url',image_url:{url:'data:image/png;base64,'+png}}]:[])]}}]})},extra,image);
@@ -36,7 +36,7 @@ Object.assign(values,{DeepSeekKey:'fake-key',OpenAIKey:'fake-key',Provider:'deep
  let acc=await run('account',{url:base+'/gateway/oauth2/me'});assert(acc.response.body.includes('deepseek-flash'));console.log('account OK');
  let panel=await run('panel');assert(panel.title&&!panel.content.includes('出错'));console.log('panel OK');
  let loc=(await run('web',{url:base+'/gateway/oauth/banned',method:'GET'})).response.headers.Location;
- assert((await run('web',{url:loc,method:'GET'})).response.body.length>10000);
+ assert((await run('web',{url:loc+'&edit=1',method:'GET'})).response.body.includes('id="app"'));
  let api={url:base+'/siri-llm/api/state',method:'POST',headers:{'x-siri-token':loc.split('?t=')[1]}};
  let state=(await run('web',api)).response;assert.equal(state.status,200);assert(!state.body.includes('fake-key'));
  assert.equal((await run('web',{...api,headers:{}})).response.status,401);
@@ -48,6 +48,7 @@ Object.assign(values,{DeepSeekKey:'fake-key',OpenAIKey:'fake-key',Provider:'deep
  assert.equal(Buffer.from(img.response.body).toString('base64'),png);console.log('draw + image OK');
  await chat("Siri",{ImageProvider:"openai"},true);assert(calls.at(-1).url.endsWith("/images/edits"));console.log("edit OK");
 draw=false;for(const key of Object.keys(store))delete store[key];for(const key of Object.keys(values))values[key]='';values.KeepSettings="1";
+await ui();
 await cases();
 })().catch(e=>{console.error(String(e).slice(0,300),e.stack.split('\n').filter(l=>l.includes('test.cjs')).slice(-2));process.exitCode=1})
 async function cases(){
@@ -76,7 +77,7 @@ assert(body.tools.some(t=>t.type==='web_search'));assert(body.tools.some(t=>t.na
 let r=receipt();assert.equal(r.model,main.model);assert.equal(r.search,1);assert.equal(r.cited,1);assert.equal(r.reasoning,500);
 assert(Math.abs(r.usd-0.05008)<0.000001);
 assert(!/mock-|hello|secret|private|PRIMARY|not in receipt/.test(JSON.stringify(r)));
-let panel=await run('panel');assert(panel.title.includes(main.model));assert(panel.content.includes('搜索 1'));console.log('Astra actual response + pricing + citations + privacy OK');
+let panel=await run('receipt');assert(panel.title.includes(main.model));assert(panel.content.includes('搜索 1'));console.log('Astra actual response + pricing + citations + privacy OK');
 await chat();assert(calls.at(-1).body.includes('my-private-prompt'));assert(calls.at(-1).headers.Authorization.includes('mock-primary'));console.log('fresh import with empty parameters OK');
 const sid=Object.keys(JSON.parse(store['ClashSiriV1.SiriLLMSessions']))[0];
 for(fail of [408,429,500,502,503,504,'timeout','connection reset']){
@@ -117,9 +118,28 @@ ending=JSON.stringify(receipt());reply(late,200,main);assert.equal(JSON.stringif
 console.log('hung socket, deadline + ignored late primary OK');
 mock=(o,cb)=>reply(cb,200,{...main,output:[main.output[2]],model:undefined});
 await chat();assert.equal(receipt().model,"");assert.equal(receipt().search,0);
-assert((await run("panel")).content.includes("未见完成记录"));
+assert((await run("receipt")).content.includes("未见完成记录"));
 mock=apiMock;
 calls.length=0;await chat("Siri",{DeepSeekKey:"-",OpenAIKey:"mock-rotated"});assert(calls[0].headers.Authorization.includes("mock-rotated"));
 fail=429;calls.length=0;await chat();assert.equal(calls.length,1);
 console.log("no fake model/search + rotation + missing backup OK");
+}
+async function ui(){
+ const count=calls.length;
+ const fresh=await run('panel');
+ assert.match(fresh.title,/待填密钥/);assert.match(fresh.content,/使用预设/);
+ assert.match((await run('receipt')).title,/暂无记录/);
+ store['ClashSiriV1.Profile.2']=JSON.stringify({OpenAIKey:'mock-private',DeepSeekKey:'mock-backup',SystemPrompt:'mock-prompt'});
+ const active=await run('panel');
+ assert.match(active.content,/已记住/);assert.match(active.content,/联网 已开启/);
+ store['ClashSiriV1.SiriLLMSettings']=JSON.stringify({WebSearch:'0',OpenAIModel:'test-model'});
+ assert.match((await run('panel')).content,/联网 已关闭/);
+ let l=(await run("web",{url:base+"/gateway/oauth/banned",method:"GET"})).response.headers.Location;
+ let b=(await run("web",{url:l,method:"GET"})).response;
+ assert.equal(b.status,200);assert.match(b.body,/编辑设置/);assert.match(b.body,/test-model/);
+ assert(!JSON.stringify([b,active]).includes('mock-'));
+ assert.notEqual((await run("web",{url:l+'invalid',method:'GET'})).response.status,200);
+ assert.equal(calls.length,count);
+ for(const k of Object.keys(store))delete store[k];
+ console.log('v2 migration, config cards, privacy, web overrides and auth OK');
 }

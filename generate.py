@@ -28,18 +28,35 @@ for line in Path('src/v1.sha256').read_text().splitlines():
   s=patch(s,'Mt(i),t({})','Mt(i),report({ok:false},i),t({})')
   s=patch(s,'if(!n)return S.warn(', 'if(!n)return report({ok:false},"unknown"),S.warn(')
 
+ if name=='web':
+  extra+=src('panel')+src('overview')
+  s=patch(s,'function Ki(e){let t=xa();return Io(e)?Mo(200,t,ha({token:e,nonce:t}),!0)', 'function Ki(e){let t=xa(),edit=/[?&]edit=1(?:&|$)/.test(globalThis.$request.url);return Io(e)?Mo(200,t,edit?ha({token:e,nonce:t}):dashboard(overview(ue(),ye),e,t),edit)')
  if name=='panel':
   extra+=src('panel')
   s=patch(s,'$trigger:host.$trigger','$trigger:undefined')
-  s=patch(s,'host.$done(value);','host.$done(renderReceipt(value));')
+  s,n=re.subn(r'async function Xe\(\)\{.*?\}Xe\(\);', '''function Xe(){
+    try{
+      const arg=globalThis.$argument;
+      if(String(arg).includes("ReceiptOnly=1")&&!String(arg).includes("Provider="))return G(recentCard(overview({},De)));
+      const a=ze();
+      G(statusCard(overview(a,De)));
+    }catch{G({title:"Siri LLM",content:"无法读取本机配置，请刷新重试"})}
+  }Xe();''',s,flags=re.S)
+  assert n==1
  s=patch(s,'const $done=value=>',extra+'\nconst $done=value=>')
  Path(path).write_text('// v2.0 • settings, receipts and text failover. See src/ and generate.py.\n'+s)
 m=(v1/'module.template').read_text().splitlines()
-m[0]='#!name=Siri LLM · 验真与主备 2.0'
-m[1]='#!desc=默认 Astra + 搜索。填 OpenAIKey 即可。填 DeepSeekKey 后允许失败时发送本轮文字。KeepSettings=1 在 Clash 共享存储记住设置含密钥。'
+m[0]='#!name=Siri LLM · 2.1'
+m[1]='#!desc=默认 Astra · 联网搜索。空白项继承本机设置。填 DeepSeekKey 允许文字备用。KeepSettings=1 在 Clash 共享存储记住设置含密钥。'
 m[2]=re.sub(':"[^"]*"',':""',m[2])+',AutoBackup:"",KeepSettings:"1"'
 m[3]='#!arguments-desc=空白继承本机记录或预设。AutoBackup 设 0 关闭备用。KeepSettings 设 0 再刷新清除模块参数备份。网页设置优先。'
+args=m[2].split('=',1)[1].split(',')
+order='OpenAIKey DeepSeekKey SystemPrompt WebSearch AutoBackup KeepSettings Provider OpenAIModel DeepSeekModel ImageProvider ImageModel MaxTokens Timeout'.split()
+args.sort(key=lambda p:order.index(p.split(':')[0]) if p.split(':')[0] in order else 99)
+m[2]='#!arguments='+','.join(args)
 for i,l in enumerate(m):
  if 'argument=Provider' in l:m[i]+='&AutoBackup="{{{AutoBackup}}}"&KeepSettings="{{{KeepSettings}}}"'
- if l.startswith('SiriLLM = '):m[i]=l.replace('Siri 大模型','Siri 调用验真').replace('update-interval=600','update-interval=60')
+ if l.startswith('SiriLLM = '):m[i]='SiriLLM = script-name=SiriLLM.panel, title="当前配置", content="刷新查看生效参数", style=info, update-interval=60'
+m.insert(m.index('[Panel]')-1,'SiriLLM.receipt = type=generic, timeout=10, script-path=BASE_URL/scripts/SiriLLM.panel.js, argument=ReceiptOnly=1')
+m.insert(m.index('[Panel]')+2,'SiriReceipt = script-name=SiriLLM.receipt, title="最近调用", content="等待 Siri 请求", style=info, update-interval=60')
 Path('module.template').write_text('\n'.join(m)+'\n')
