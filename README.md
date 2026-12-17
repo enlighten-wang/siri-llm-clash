@@ -1,13 +1,19 @@
-# Siri LLM 2.0 · Clash 1.0.21
+# Siri LLM 2.1 · Clash 1.0.21
 
 面向 iPhone 上使用千问入口的 Siri。基于 [SirilLM/siri-llm 1.7.0](https://github.com/SirilLM/siri-llm/tree/23b18610cf9debde62db45addc9675fd23b4b366) 的非官方适配。保留原有问答、写作、视觉、生成及编辑图片、账号、网页和 Clash 面板。已通过隔离模拟测试，未在真机或付费账号上验收。
 
+## 直接查看配置
+
+Clash 面板分为「当前配置」和「最近调用」。模块编辑器显示的「未设置」表示没有在该栏手动覆盖，实际生效值请看面板。已配置仅表示本地配置就绪。用 Siri 提问后，刷新查看服务端返回的模型与搜索记录。
+
+在 iPhone 设置中打开千问的「反馈与申诉」入口查看浅色或深色总览。右上角可进入原设置页。总览不展示密钥和提示词正文。升级前请先刷新 2.0 并确认已记住。
+
 ## 安装与换版
 
-[固定版模块链接](https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/f64c28d1258e7a2363b402bc189f9c2a6bcc80bd/Siri.sgmodule)
+[固定版模块链接](https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/629cfce11b325149953109814ce39cf299eb0f14/Siri.sgmodule)
 
 ```text
-https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/f64c28d1258e7a2363b402bc189f9c2a6bcc80bd/Siri.sgmodule
+https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/629cfce11b325149953109814ce39cf299eb0f14/Siri.sgmodule
 ```
 
 1. 停用旧版并暂时保留，避免两版同时处理同一请求。Clash 首页点配置名 → 模块 → ＋ → 链接，粘贴上方固定地址。如果证书已经就绪，无需重装。首次安装参阅 [Clash 官方说明](https://clash.md/guide/modules)。确认只有下面列出的三个站点。前一版的固定链接不会自行升级。
@@ -27,7 +33,7 @@ https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/f64c28d1258e7a23
 
 ## 调用验真
 
-面板保留最后一次 Siri 请求的摘要。标题来自受支持的官方 HTTPS 响应 model 字段，缺失时标为未返回。模型标识来自服务商自报，没有独立密码学认证。面板底部的配置名称可与实际使用的备用模型不同。面板可能需要手动刷新。切换到后台、超时或解析失败时，检查时间戳，勿把上次结果当成本次结果。
+面板保留最后一次 Siri 请求的摘要。标题来自受支持的官方 HTTPS 响应 model 字段，缺失时标为未返回。模型标识来自服务商自报，没有独立密码学认证。当前配置中的模型名称可与实际使用的备用模型不同。面板可能需要手动刷新。切换到后台、超时或解析失败时，检查时间戳，勿把上次结果当成本次结果。
 
 - 计数仅依据完成的 web_search_call 和 DeepSeek 返回的工具次数。搜索次数单独计数，打开页面等操作计在网页工具内。引用按返回标注去重。工具已提供但未执行、未获确认和完成搜索分别显示。完成搜索无法证明每条结果都是实时抓取。
 - 用量来自 usage，推理是输出的子集。按 [OpenAI 公开标准价](https://developers.openai.com/api/docs/pricing) 估算短上下文 Astra 文字和已完成搜索工具成本，按 [DeepSeek 公开价](https://api-docs.deepseek.com/quick_start/pricing/) 展示 Flash 低峰至高峰区间。价格快照 2026-12-17。未计未知用量、图片费用、不同定价层及可能发生的超时请求费用，实际以账单为准。
