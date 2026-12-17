@@ -2,7 +2,15 @@
 
 基于 [SirilLM/siri-llm 1.7.0](https://github.com/SirilLM/siri-llm/tree/23b18610cf9debde62db45addc9675fd23b4b366)，非官方移植。面向已有千问入口、Siri 实际走千问接口的 iPhone。不能让没有入口的系统自动启用千问。兼容目标为 App Store 的 Clash – Rule Based Proxy。无付费密钥，未在真机上验证。
 
-## 私网安装
+## 直接导入
+
+在 Clash 首页点配置名 → 模块 → ＋ → 链接，粘贴下方地址。添加后从下文第 3 步继续。只需要导入一个模块，含 5 个脚本，脚本地址已锁定到 [适配提交](https://github.com/enlighten-wang/siri-llm-clash/commit/021dccab76ca68da983c88ed4cdcd42b8a5d4fdb)。不要将已填写密钥的配置上传到仓库。
+
+```text
+https://raw.githubusercontent.com/enlighten-wang/siri-llm-clash/main/Siri.sgmodule
+```
+
+## 私网安装（可选）
 
 1. 手机与电脑连同一可信家庭网络。电脑有 Python 3.9+，解压后在该文件夹打开终端，Mac 执行 `python3 install.py` 或双击 Install-Mac.command，Windows 执行 `py -3 install.py`。地址选错时在命令后加空格和电脑的 Wi-Fi IPv4。只提供模块与五个 JS，随机路径和端口，传输用 HTTP，存在局域网篡改风险。不要用公共 Wi-Fi。可改用自己的 HTTPS 静态站点，将 scripts 目录放在站点下，把 module.template 的 BASE_URL 全部替换成站点根地址（末尾不加 /），另存 Siri.sgmodule。
 2. 先停用重复的 Siri 模块。iPhone Clash 首页点左上角配置名 → 模块 → ＋ → 链接，粘贴终端给出的完整地址。允许本地网络访问。确认模块详情含 4 条请求脚本、1 个面板脚本和 3 个主机，没有跳过项。五个 JS 均下载后按 Ctrl+C 关闭电脑上的服务。不要开启自动更新。若缓存清空或重新下载失败，重新运行并替换旧模块链接。
