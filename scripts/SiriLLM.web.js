@@ -1,4 +1,4 @@
-// v2.0 • settings, receipts and text failover. See src/ and generate.py.
+// v3.0 • settings, receipts and text failover. See src/ and generate.py.
 // Clash adaptation of SirilLM/siri-llm 23b1861. Modified runtime and storage. See LICENSE and NOTICE.
 (function(host){
 "use strict";
@@ -59,7 +59,7 @@ function overview(a,resolve) {
   const seconds=cfg.timeout??Math.min(110,Math.max(10,parseInt(a.Timeout,10)||60));
   const limit=cfg.maxTokens??parseInt(a.MaxTokens,10);
   const flag=x=>a["Enable"+x]!=="0";
-  const spare=a.AutoBackup!=="1"?"已关闭":!official?"当前路线不支持":!a.DeepSeekKey?.trim()?"待填密钥":
+  const spare=a.AutoBackup!=="1"?"已关闭":!official&&!(p==="relay"&&cfg.format==="responses"&&/^https:/.test(cfg.baseURL)&&a.RelayBackup==="1")?"当前路线未启用":!a.DeepSeekKey?.trim()?"待填密钥":
     !cfg.ok||!flag("Chat")?"主用未就绪":seconds<20?"时限过短":"已配置";
   const search=a.WebSearch!=="1"?"已关闭":!cfg.ok?"待启用":cfg.serverTools?.length?"已开启":"不支持";
   const pic=cfg.image;
@@ -69,8 +69,8 @@ function overview(a,resolve) {
   const state=!flag("Chat")?"对话已关闭":cfg.ok?"已配置":!a[label+"Key"]&&p!=="relay"?"待填密钥":"请检查配置";
   const date=new Date(r.at),time=r.at?((date.getMonth()+1)+"/"+date.getDate()+" "+date.toTimeString().slice(0,8)):"";
   const result=r.ok?(r.model?"成功":"未返回模型名"):r.code?"失败 · "+Number(r.code):"未完成";
-  const proof=r.web>0?"搜索 "+Number(r.search)+" 次 · 网页工具 "+Number(r.web)+" 次 · 引用 "+Number(r.cited)+" 个":
-    (r.api==="openai"||r.counted)&&r.web===0?(r.enabled?"已允许搜索，未见完成记录":"本次未带搜索工具"):"搜索执行情况未核实";
+  const proof=(["low","medium","high"].includes(r.effort)?"请求推理 "+r.effort+" · ":"")+(r.api==="relay"?"中转自报 · ":"")+(r.web>0?"搜索 "+Number(r.search)+" 次 · 网页工具 "+Number(r.web)+" 次 · 引用 "+Number(r.cited)+" 个":
+    (r.api==="openai"||r.api==="relay"||r.counted)&&r.web===0?(r.enabled?"已允许搜索，未见完成记录":"本次未带搜索工具"):"搜索执行情况未核实");
   const val=x=>Number.isFinite(x)?String(x).replace(/\B(?=(\d{3})+(?!\d))/g,","):"—";
   const usd=x=>"$"+x.toFixed(5);
   const price=Number.isFinite(r.usd)?usd(r.usd)+(Number.isFinite(r.peak)?"–"+usd(r.peak):"")+(r.partial?"*":""):"—";
@@ -80,7 +80,7 @@ function overview(a,resolve) {
     chat:flag("Chat"),writing:flag("Compose"),account:flag("Account"),custom:!!a.SystemPrompt,
     log:["OFF","WARN","ERROR","DEBUG","INFO","ALL"].includes(a.LogLevel)?a.LogLevel:"默认",
     saved:configStatus, has:!!r.at,time,proof,result,actual:safe(r.model,"未返回模型名"),ok:r.ok,price,
-    switched:r.backup?"已切备用":"未切换",reason:/^HTTP [0-9]{3}$/.test(r.reason)?r.reason:r.reason==="超时或断网"?r.reason:"",
+    switched:r.direct?"指定 DeepSeek":r.backup?"已切备用":"未切换",reason:/^HTTP [0-9]{3}$/.test(r.reason)?r.reason:r.reason==="超时或断网"?r.reason:"",
     duration:Number.isFinite(r.ms)?(r.ms/1000).toFixed(1)+" s":"—",input:val(r.input),output:val(r.output),reasoning:val(r.reasoning)};
 }
 function statusCard(v){
@@ -128,7 +128,7 @@ i{font:600 12px -apple-system,sans-serif;font-style:normal;border-radius:16px;pa
 h2{font-size:16px;margin:20px 4px 10px}h2 small{margin-left:auto;font-weight:500}.row{min-height:44px;padding:10px 0;flex-wrap:wrap}.row+.row{border-top:1px solid var(--line)}.row span{color:var(--sub);min-width:58px}.row b{margin-left:auto;text-align:right;font-weight:550;overflow-wrap:anywhere;max-width:78%}
 .record{padding:16px}.record .stats{border-top:1px solid var(--line);padding-top:13px}.record b{overflow-wrap:anywhere}.record p{line-height:1.65;margin:8px 0 12px}.record p:last-child{margin-bottom:0}footer{padding:17px 4px}footer a{font-size:14px;padding:6px}details{font-size:13px;color:var(--sub);line-height:1.65}summary{padding:10px 0;color:var(--ink);font-weight:600}
 </style></head><body><main>
-<header><svg width="27" height="27" viewBox="0 0 28 28" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"><path d="M3 12v4M9 6v16M15 3v22M21 8v12M27 13v2"/></svg>Siri LLM <b>2.1</b><a href="?t=${token}&amp;edit=1">编辑设置 ›</a></header>
+<header><svg width="27" height="27" viewBox="0 0 28 28" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"><path d="M3 12v4M9 6v16M15 3v22M21 8v12M27 13v2"/></svg>Siri LLM <b>3.0</b><a href="?t=${token}&amp;edit=1">编辑设置 ›</a></header>
 <section class="hero"><svg viewBox="0 0 360 115" preserveAspectRatio="none"><defs><linearGradient id="ink"><stop stop-color="#5482ff"/><stop offset=".52" stop-color="#90a6ff"/><stop offset="1" stop-color="#41ffe0"/></linearGradient></defs>${wave}</svg>
 <div class="between">当前主用 ${light(v.state,v.ready)}</div><h1>${v.model==="gpt-6.3-astra"?"GPT-6.3 Astra":v.model}</h1><p>${v.label} · ${v.format}</p>
 <div class="stats">${stat("输出上限",v.limit)}${stat("超时",v.seconds+" 秒")}${stat("联网搜索",v.search)}</div></section>

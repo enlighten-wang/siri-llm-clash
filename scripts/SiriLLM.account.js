@@ -1,4 +1,4 @@
-// v2.0 • settings, receipts and text failover. See src/ and generate.py.
+// v3.0 • settings, receipts and text failover. See src/ and generate.py.
 // Clash adaptation of SirilLM/siri-llm 23b1861. Modified runtime and storage. See LICENSE and NOTICE.
 (function(host){
 "use strict";

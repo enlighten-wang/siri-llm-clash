@@ -1,4 +1,4 @@
-// v2.0 • settings, receipts and text failover. See src/ and generate.py.
+// v3.0 • settings, receipts and text failover. See src/ and generate.py.
 // Clash adaptation of SirilLM/siri-llm 23b1861. Modified runtime and storage. See LICENSE and NOTICE.
 (function(host){
 "use strict";
@@ -59,7 +59,7 @@ function overview(a,resolve) {
   const seconds=cfg.timeout??Math.min(110,Math.max(10,parseInt(a.Timeout,10)||60));
   const limit=cfg.maxTokens??parseInt(a.MaxTokens,10);
   const flag=x=>a["Enable"+x]!=="0";
-  const spare=a.AutoBackup!=="1"?"已关闭":!official?"当前路线不支持":!a.DeepSeekKey?.trim()?"待填密钥":
+  const spare=a.AutoBackup!=="1"?"已关闭":!official&&!(p==="relay"&&cfg.format==="responses"&&/^https:/.test(cfg.baseURL)&&a.RelayBackup==="1")?"当前路线未启用":!a.DeepSeekKey?.trim()?"待填密钥":
     !cfg.ok||!flag("Chat")?"主用未就绪":seconds<20?"时限过短":"已配置";
   const search=a.WebSearch!=="1"?"已关闭":!cfg.ok?"待启用":cfg.serverTools?.length?"已开启":"不支持";
   const pic=cfg.image;
@@ -69,8 +69,8 @@ function overview(a,resolve) {
   const state=!flag("Chat")?"对话已关闭":cfg.ok?"已配置":!a[label+"Key"]&&p!=="relay"?"待填密钥":"请检查配置";
   const date=new Date(r.at),time=r.at?((date.getMonth()+1)+"/"+date.getDate()+" "+date.toTimeString().slice(0,8)):"";
   const result=r.ok?(r.model?"成功":"未返回模型名"):r.code?"失败 · "+Number(r.code):"未完成";
-  const proof=r.web>0?"搜索 "+Number(r.search)+" 次 · 网页工具 "+Number(r.web)+" 次 · 引用 "+Number(r.cited)+" 个":
-    (r.api==="openai"||r.counted)&&r.web===0?(r.enabled?"已允许搜索，未见完成记录":"本次未带搜索工具"):"搜索执行情况未核实";
+  const proof=(["low","medium","high"].includes(r.effort)?"请求推理 "+r.effort+" · ":"")+(r.api==="relay"?"中转自报 · ":"")+(r.web>0?"搜索 "+Number(r.search)+" 次 · 网页工具 "+Number(r.web)+" 次 · 引用 "+Number(r.cited)+" 个":
+    (r.api==="openai"||r.api==="relay"||r.counted)&&r.web===0?(r.enabled?"已允许搜索，未见完成记录":"本次未带搜索工具"):"搜索执行情况未核实");
   const val=x=>Number.isFinite(x)?String(x).replace(/\B(?=(\d{3})+(?!\d))/g,","):"—";
   const usd=x=>"$"+x.toFixed(5);
   const price=Number.isFinite(r.usd)?usd(r.usd)+(Number.isFinite(r.peak)?"–"+usd(r.peak):"")+(r.partial?"*":""):"—";
@@ -80,7 +80,7 @@ function overview(a,resolve) {
     chat:flag("Chat"),writing:flag("Compose"),account:flag("Account"),custom:!!a.SystemPrompt,
     log:["OFF","WARN","ERROR","DEBUG","INFO","ALL"].includes(a.LogLevel)?a.LogLevel:"默认",
     saved:configStatus, has:!!r.at,time,proof,result,actual:safe(r.model,"未返回模型名"),ok:r.ok,price,
-    switched:r.backup?"已切备用":"未切换",reason:/^HTTP [0-9]{3}$/.test(r.reason)?r.reason:r.reason==="超时或断网"?r.reason:"",
+    switched:r.direct?"指定 DeepSeek":r.backup?"已切备用":"未切换",reason:/^HTTP [0-9]{3}$/.test(r.reason)?r.reason:r.reason==="超时或断网"?r.reason:"",
     duration:Number.isFinite(r.ms)?(r.ms/1000).toFixed(1)+" s":"—",input:val(r.input),output:val(r.output),reasoning:val(r.reasoning)};
 }
 function statusCard(v){

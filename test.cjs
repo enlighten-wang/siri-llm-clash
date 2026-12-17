@@ -23,7 +23,7 @@ function run(name,request={},extra={}){
  vm.runInNewContext(fs.readFileSync('scripts'+'/SiriLLM.'+(name==='receipt'?'panel':name)+'.js','utf8'),env,{timeout:800,codeGeneration:{strings:false,wasm:false}});
  });
 }
-const chat=(agent='Siri',extra={},image=false,addr=url)=>run('request',{method:'POST',url:addr,headers:{'User-Agent':agent,Authorization:'fake-original-cookie'},body:JSON.stringify({input:[{type:'message',message:{role:'user',content:[{type:'text',text:'hello'},...(image?[{type:'image_url',image_url:{url:'data:image/png;base64,'+png}}]:[])]}}]})},extra,image);
+const chat=(agent='Siri',extra={},image=false,addr=url,text='hello')=>run('request',{method:'POST',url:addr,headers:{'User-Agent':agent,Authorization:'fake-original-cookie'},body:JSON.stringify({input:[{type:'message',message:{role:'user',content:[{type:'text',text},...(image?[{type:'image_url',image_url:{url:'data:image/png;base64,'+png}}]:[])]}}]})},extra,image);
 (async()=>{
 Object.assign(values,{DeepSeekKey:'fake-key',OpenAIKey:'fake-key',Provider:'deepseek',ImageProvider:'-',WebSearch:'0',KeepSettings:'0'});
  for(let a of ['Siri','WritingTools','VisualIntelligence']){
@@ -79,6 +79,29 @@ assert(Math.abs(r.usd-0.05008)<0.000001);
 assert(!/mock-|hello|secret|private|PRIMARY|not in receipt/.test(JSON.stringify(r)));
 let panel=await run('receipt');assert(panel.title.includes(main.model));assert(panel.content.includes('搜索 1'));console.log('Astra actual response + pricing + citations + privacy OK');
 await chat();assert(calls.at(-1).body.includes('my-private-prompt'));assert(calls.at(-1).headers.Authorization.includes('mock-primary'));console.log('fresh import with empty parameters OK');
+const ask=(text,opts={})=>chat("Siri",opts,false,url,text);
+for(const [text,level] of [["你好","low"],["帮我分析这个问题","medium"],["帮我分析，深度思考","high"],["深度思考，帮我分析","high"],["不要深度思考，帮我分析","medium"],["快速回答","low"],["深度研究","high"],["联网查一下","low"]]){
+ calls.length=0;await ask(text);assert.equal(calls.length,1);
+ const payload=JSON.parse(calls[0].body);
+ assert.equal(payload.reasoning?.effort,level,text);
+ assert.equal(receipt().effort,level);assert((await run("receipt")).content.includes("请求推理 "+level));
+ if(text==="联网查一下")assert.equal(payload.tool_choice.type,"web_search");
+ if(text==="快速回答")assert(!payload.tools?.some(t=>t.type==="web_search"));
+}
+await ask("不要联网，帮我分析");assert(!calls.at(-1).body.includes('"web_search"'));
+await ask("联网查一下",{WebSearch:"0"});assert(!calls.at(-1).body.includes('"tool_choice"'));
+await ask("深度思考",{WebSearch:"1",SmartRoute:"0"});assert(!JSON.parse(calls.at(-1).body).reasoning);
+await ask("用DeepSeek回答，为什么",{SmartRoute:"1"});assert.equal(calls.at(-1).url,ds);assert(receipt().direct);assert(!calls.at(-1).body.includes("my-private-prompt"));
+const savedMock=mock,originalProfile=store['ClashSiriV1.Profile.2'];
+const relay={Provider:"relay",RelayURL:"https://example.org/v1",RelayKey:"mock-relay",RelayModel:"gpt-6.3-astra",RelayFormat:"responses"};
+mock=(o,cb)=>reply(cb,200,main);
+await ask("帮我分析",relay);assert.equal(receipt().api,"relay");assert.equal(receipt().effort,"medium");
+await ask("深度思考",{RelayModel:"other"});assert(!JSON.parse(calls.at(-1).body).reasoning);
+mock=(o,cb)=>o.url===ds?reply(cb,200,backup):reply(cb,503,{error:{message:"busy"}});
+calls.length=0;await ask("帮我分析",relay);assert(calls.length>0&&calls.every(o=>o.url===relay.RelayURL+"/responses"));
+calls.length=0;await ask("帮我分析",{RelayBackup:"1"});assert.equal(calls.length,2);assert.equal(calls[1].url,ds);assert(!JSON.stringify(calls[1]).includes("mock-relay"));assert(receipt().backup);
+mock=savedMock;store['ClashSiriV1.Profile.2']=originalProfile;
+console.log("voice effort, search, direct routing, custom relay opt-in OK");
 const sid=Object.keys(JSON.parse(store['ClashSiriV1.SiriLLMSessions']))[0];
 for(fail of [408,429,500,502,503,504,'timeout','connection reset']){
  calls.length=0;

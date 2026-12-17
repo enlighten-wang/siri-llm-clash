@@ -1,4 +1,4 @@
-// v2.0 • settings, receipts and text failover. See src/ and generate.py.
+// v3.0 • settings, receipts and text failover. See src/ and generate.py.
 // Clash adaptation of SirilLM/siri-llm 23b1861. Modified runtime and storage. See LICENSE and NOTICE.
 (function(host){
 "use strict";
@@ -47,16 +47,41 @@ function profile(args,web) {
   }
   return merged;
 }
+// Classify only the current Siri utterance. Never send an extra classification request.
+function voicePlan(cfg,user){
+  const q=user.parts.map(p=>p.text||"").join("").replace(/[\s，。！？、：,.:!?]/g,"");
+  const direct=/^(?:请|麻烦你)?用(?:deepseek|深度求索)(?:来)?(?:回答|分析|解答)/i.test(q);
+  const clean=q.replace(/(?:不需要|不要|不用|无需|别)(?:再)?(?:深度思考|深入思考|深度研究|帮我分析|快速回答)/g,"");
+  const quick=/快速回答|简单回答|简短回答/.test(clean);
+  const effort=/深度思考|深入思考|深度研究|深度分析|深度推理/.test(clean)?"high":
+    quick?"low":/分析|比较|对比|评估|论证|推导|设计方案/.test(clean)?"medium":"low";
+  const offline=/(?:不需要|不要|不用|无需|别|不)(?:再)?(?:联网|上网|搜索)|离线回答/.test(q);
+  const online=/联网|上网查|搜一下|搜索|查一下最新/.test(q);
+  return {direct,effort,search:offline?"off":online?"required":
+    /最新|今天|今日|现在|当前|实时|天气|股价|新闻|汇率|近期|刚刚|最近/.test(q)?"auto":
+    quick||/^(?:请)?(?:翻译|改写|润色|计算|算一下|你好|谢谢)/.test(q)?"off":"auto"};
+}
+function tuneAstra(cfg,plan){
+  if(cfg.format!=="responses"||!/^gpt-6\.3-astra(?:-\d{4}-\d\d-\d\d)?$/i.test(cfg.model))return;
+  cfg.body={...cfg.body,reasoning:{effort:plan.effort}};
+  if(plan.search==="off")cfg.serverTools=undefined;
+  if(plan.search==="required"&&cfg.serverTools?.some(t=>t.type==="web_search")){
+    cfg.body.tool_choice={type:"web_search"};
+  }
+}
 // Only extract allowlisted numeric data and provider model names. No logs of bodies or headers.
 const trace={calls:[],backup:false,reason:"",begin:Date.now()};
 const validNumber=n=>Number.isFinite(n)&&n>=0?n:null;
 function receipt(url,options,err,res,raw){
   const api=/^https:\/\/api\.(openai|deepseek)\.com\/(?:v1\/)?(responses|chat\/completions|images\/(?:generations|edits))$/.exec(url);
-  if(!api)return;
-  const call={api:api[1],image:api[2].startsWith("images/"),code:err?0:Number(res?.status||res?.statusCode)||0};
+  const relay=!api&&trace.relay===url;
+  if(!api&&!relay)return;
+  const call={api:relay?"relay":api[1],image:!relay&&api[2].startsWith("images/"),code:err?0:Number(res?.status||res?.statusCode)||0};
   trace.calls.push(call);
   if(err)call.transient=/timeout|timed out|reset|refused|offline|connection lost|network|not connected|unreachable|could not connect|broken pipe|socket hang up|connection closed|断开|超时|网络/i.test(String(err?.message||err))&&!/ssl|tls|certificate|证书/i.test(String(err?.message||err));
-  try{call.enabled=JSON.parse(options.body).tools?.some(x=>/^(deepseek_)?web_search$/.test(x.type))||false}catch{}
+  try{const body=JSON.parse(options.body);
+    if(["low","medium","high"].includes(body.reasoning?.effort))call.effort=body.reasoning.effort;
+    call.enabled=body.tools?.some(x=>/^(deepseek_)?web_search$/.test(x.type))||false}catch{}
   if(call.code<200||call.code>=300)return;
   let data;
   try{data=typeof raw==="string"?JSON.parse(raw):raw}catch{return}
@@ -92,7 +117,7 @@ function report(outcome,feature){
   const last=calls.filter(c=>!c.image).at(-1);
   const sum=k=>good.some(c=>c[k]!=null)?good.reduce((n,c)=>n+(c[k]||0),0):null;
   const item={at:Date.now(),ms:Date.now()-trace.begin,feature,ok:!!outcome.ok,backup:trace.backup,
-    reason:trace.reason,model:last?.model||"",api:last?.api||"",code:last?.code,
+    effort:last?.effort||"",direct:!!trace.direct,reason:trace.reason,model:last?.model||"",api:last?.api||"",code:last?.code,
     counted:!!last?.counted,enabled:!!last?.enabled,search:sum("search"),web:sum("web"),cited:sum("cited"),
     input:sum("input"),output:sum("output"),reasoning:sum("reasoning"),
     usd:sum("usd"),peak:sum("peak"),partial:calls.some(c=>c.usd==null)};
@@ -106,8 +131,24 @@ async function routeSiri(args,req,cfg,messages,started,invoke,resolve){
   // An invalid or unsupported attachment may have been discarded by the legacy parser.
   const raw=host.$request?.body;
   const attachment=/(image_url|input_image|input_file|file_data|data:image|image_base64|input_audio)/i.test(typeof raw==="string"?raw:JSON.stringify(raw||{}));
-  const allowed=!attachment&&plain&&args.AutoBackup==="1"&&args.DeepSeekKey?.trim()&&
-    ["openai","relay"].includes(cfg.provider)&&/^https:\/\/api\.openai\.com\/v1\/?$/.test(cfg.baseURL)&&cfg.timeout>=20;
+  const textOnly=!attachment&&plain;
+  const plan=textOnly&&args.SmartRoute!=="0"?voicePlan(cfg,user):null;
+  if(cfg.provider==="relay"&&cfg.format==="responses"&&/^https:\/\//i.test(cfg.baseURL))
+    trace.relay=cfg.baseURL.replace(/\/$/,"")+"/responses";
+  const deep=seconds=>resolve({Provider:"deepseek",DeepSeekKey:args.DeepSeekKey,DeepSeekModel:args.DeepSeekModel||"deepseek-flash",
+    WebSearch:plan?.search==="off"?"0":args.WebSearch,MaxTokens:args.MaxTokens,Timeout:String(seconds),Policy:args.Policy});
+  if(plan?.direct&&["openai","relay"].includes(cfg.provider)){
+    if(!args.DeepSeekKey?.trim())return {ok:false,kind:"text",text:"请先配置 DeepSeekKey。"};
+    const chosen=deep(cfg.timeout);
+    if(!chosen.ok)return {ok:false,kind:"text",text:"请检查 DeepSeek 配置。"};
+    trace.direct=true;
+    const answer=await invoke(chosen,[user],started);
+    Object.assign(cfg,chosen);
+    return answer;
+  }
+  if(plan)tuneAstra(cfg,plan);
+  const allowed=textOnly&&args.AutoBackup==="1"&&args.DeepSeekKey?.trim()&&
+    ["openai","relay"].includes(cfg.provider)&&(/^https:\/\/api\.openai\.com\/v1\/?$/.test(cfg.baseURL)||(trace.relay&&args.RelayBackup==="1"))&&cfg.timeout>=20;
   trace.deadline=started+1000*(allowed?Math.floor(cfg.timeout*0.68):cfg.timeout);
   trace.routing=!!allowed;
   const primary=await invoke(cfg,messages,started);
@@ -116,8 +157,7 @@ async function routeSiri(args,req,cfg,messages,started,invoke,resolve){
     !(last.transient||[408,429,500,502,503,504].includes(last.code)))return primary;
   const now=Date.now(),left=Math.floor((started+cfg.timeout*1000-now)/1000);
   if(left<5)return primary;
-  const backup=resolve({Provider:"deepseek",DeepSeekKey:args.DeepSeekKey,DeepSeekModel:args.DeepSeekModel||"deepseek-flash",
-    WebSearch:args.WebSearch,MaxTokens:args.MaxTokens,Timeout:String(left),Policy:args.Policy});
+  const backup=deep(left);
   if(!backup.ok)return primary;
   trace.backup=true;trace.reason=last.code?"HTTP "+last.code:"超时或断网";
   trace.deadline=started+cfg.timeout*1000;
